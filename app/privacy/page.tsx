@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { getPageCopy } from "@/lib/queries";
+import { getPublicCopy } from "@/lib/public-wardrobe";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Privacy — Rabt",
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Privacy() {
-  const c = await getPageCopy("privacy");
+  const c = await getPublicCopy("privacy");
   return (
     <>
       <section className="wrap page-head">

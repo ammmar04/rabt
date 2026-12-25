@@ -67,7 +67,7 @@ the name and contact detail go, the record of what was borrowed and when stays.
 
 **Adding an editable page.** Page wording is declared in `lib/content.ts`. Adding
 a page (or a field) there is enough for it to appear under Content; the public
-page reads it with `getPageCopy("<page>")`.
+page reads it with `getPublicCopy("<page>")` from `lib/public-wardrobe.ts`.
 
 ## Going live on Vercel
 
@@ -78,10 +78,31 @@ page reads it with `getPageCopy("<page>")`.
    `NEXT_PUBLIC_IMAGE_BASE_URL` is public. Set `IMAGE_STORAGE_PROVIDER=r2`.
 4. **Settings → Environment Variables** — add `ADMIN_PASSWORD` (pick a strong one and
    share it with the team).
-5. Deploy.
+5. For a fresh database or a schema release, run `npm run db:setup` in a
+   trusted shell with the target `DATABASE_URL` set and Node 22.18+ or 24.
+   The command applies the schema and migrations and seeds an empty wardrobe.
+   Run this once per target, including any empty preview databases.
+6. Deploy. This caching change requires no schema change for an existing Rabt database.
 
-Tables are created on first request, and an empty database seeds itself from
-`data/inventory.json` so the site is never blank on day one.
+Production page requests and builds never run setup. Local PGlite still sets
+itself up automatically. Keep the database URL out of version control.
+
+### Public caching and availability
+
+- Public pages share cached inventory, categories, settings and editable copy.
+  Item detail HTML is generated on first use. The homepage serves static
+  metadata to social preview bots even when Postgres is offline.
+- Use the admin portal for changes. Inventory actions and borrowing expire the
+  inventory cache and detail pages immediately. The next read waits for fresh
+  data. Direct edits in a SQL console bypass this invalidation.
+- Visible wardrobe tabs check a static version marker every five seconds and
+  when they become visible. Only a changed version triggers a refresh. The
+  marker never queries Postgres.
+- The final borrowing decision checks the database and acquires a conditional
+  hold. Admin views and personal request lookups stay uncached.
+
+Run `npm run build` followed by `node --test tests/*.test.mjs` to check the
+production cache with an isolated, in-memory PGlite database.
 
 Two deliberate safety behaviours:
 

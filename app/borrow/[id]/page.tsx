@@ -1,8 +1,8 @@
+import InventorySync from "@/components/InventorySync";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getItem, getPageCopy, getSettings } from "@/lib/queries";
+import { getPublicItems, getPublicCopy, getPublicSettings } from "@/lib/public-wardrobe";
 import BorrowFlow, { type BorrowCopy } from "@/components/BorrowFlow";
-import { itemStatus } from "@/lib/types";
 
 const COPY_KEYS: (keyof BorrowCopy)[] = [
   "when_heading", "when_intro", "slot_note", "contact_heading", "contact_intro",
@@ -10,7 +10,7 @@ const COPY_KEYS: (keyof BorrowCopy)[] = [
   "done_heading", "done_body", "done_after",
 ];
 
-export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Borrow — Rabt",
@@ -18,18 +18,18 @@ export const metadata: Metadata = {
 };
 
 export default async function BorrowPage({ params }: { params: Promise<{ id: string }> }) {
+  const renderedAt = Date.now();
   const { id } = await params;
-  const [item, settings, c] = await Promise.all([getItem(id), getSettings(), getPageCopy("borrowing")]);
+  const [items, settings, c] = await Promise.all([
+    getPublicItems(), getPublicSettings(), getPublicCopy("borrowing"),
+  ]);
+  const item = items.find(i => i.id === id);
 
-  if (!item || item.archived || !itemStatus(item.status).borrowable) {
+  if (!item) {
     return (
       <section className="wrap wrap--narrow section--tight">
         <div className="blank">
-          <p>
-            {item && !item.archived && item.status === "on_hold"
-              ? "Someone has already requested this piece, so it is being held for them."
-              : "That item isn’t available to borrow right now."}
-          </p>
+          <p>That item isn’t available to borrow right now.</p>
           <Link className="btn btn--ghost" style={{ marginTop: "1.2rem" }} href="/catalogue">
             Back to the catalogue
           </Link>
@@ -40,6 +40,7 @@ export default async function BorrowPage({ params }: { params: Promise<{ id: str
 
   return (
     <section className="wrap wrap--narrow section--tight">
+      <InventorySync renderedAt={renderedAt} />
       <BorrowFlow
         item={item}
         settings={settings}

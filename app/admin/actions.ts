@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { contentChanged, inventoryChanged } from "@/lib/public-wardrobe";
 import { redirect } from "next/navigation";
 import {
   archiveItem, closeRequest, confirmRequest, createItem, findItemById, getCategories,
@@ -21,8 +22,11 @@ import { cleanLine } from "@/lib/validate";
 
 const str = (fd: FormData, k: string) => cleanLine(fd.get(k));
 
-/** Every page that shows items, requests or content reads fresh after a change. */
-const refreshSite = () => revalidatePath("/", "layout");
+function refreshSite(change: "inventory" | "content" = "inventory") {
+  if (change === "inventory") inventoryChanged();
+  else contentChanged();
+  revalidatePath("/admin", "layout");
+}
 
 /* ------------------------------------------------------------ sign in/out */
 export async function signIn(_prev: unknown, fd: FormData): Promise<{ error?: string }> {
@@ -160,7 +164,7 @@ export async function confirmRequestAction(fd: FormData): Promise<void> {
   await requireAdmin();
   const ref = str(fd, "ref");
   if (ref) await confirmRequest(ref);
-  refreshSite();
+  revalidatePath("/admin", "layout");
 }
 
 /** Cancels a request, or records that it couldn't be fulfilled, with the reason. */
@@ -238,7 +242,7 @@ export async function updateSettings(_prev: unknown, fd: FormData): Promise<Acti
   const { values, errors } = validateSettings(fromFormData(fd));
   if (Object.keys(errors).length) return { error: firstError(errors), fields: errors };
   await saveSettings(values);
-  refreshSite();
+  refreshSite("content");
   return { ok: true };
 }
 
@@ -255,6 +259,6 @@ export async function updateContent(_prev: unknown, fd: FormData): Promise<Actio
   if (Object.keys(errors).length) return { error: firstError(errors), fields: errors };
 
   await savePageContent(page.page, values);
-  refreshSite();
+  refreshSite("content");
   return { ok: true };
 }

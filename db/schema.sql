@@ -5,7 +5,7 @@
 -- where the garment physically is, and every handover is its own row in
 -- `lendings`, so an item's history is never overwritten by its current state.
 --
--- Statements here must stay idempotent: this file runs on every cold start.
+-- Keep statements idempotent for repeat setup and local development.
 -- Changes to existing data (type changes, moving columns) live in
 -- lib/migrate.ts instead.
 

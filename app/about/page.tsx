@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getPageCopy, getSettings } from "@/lib/queries";
+import { getPublicCopy, getPublicSettings } from "@/lib/public-wardrobe";
 import { waDigits } from "@/lib/validate";
 import Steps from "@/components/Steps";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "About — Rabt",
@@ -19,7 +19,7 @@ const ARROW = (
 );
 
 export default async function About() {
-  const [c, s] = await Promise.all([getPageCopy("about"), getSettings()]);
+  const [c, s] = await Promise.all([getPublicCopy("about"), getPublicSettings()]);
   const wa = waDigits(s.whatsapp ?? "");
   const email = s.email?.trim();
 

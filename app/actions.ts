@@ -1,5 +1,6 @@
 "use server";
 
+import { inventoryChanged } from "@/lib/public-wardrobe";
 import { randomBytes } from "node:crypto";
 import {
   createRequest, getItem, getRequestsByRefs, getSettings, holdItem, releaseHold,
@@ -89,11 +90,11 @@ export async function submitBorrowRequest(input: {
     // Don't leave the garment held for a request that was never saved.
     await releaseHold(item.id, ref);
     throw e;
+  } finally {
+    // A failed insert can also release a hold seen by another reader.
+    inventoryChanged();
   }
 
-  // No revalidatePath here: it would re-render this very borrow page, which
-  // now sees the garment on hold and replaces the confirmation with "not
-  // available". Every page that shows availability is rendered per request.
   return { ok: true, ref, contact: values.contact };
 }
 

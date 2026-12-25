@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import Steps from "@/components/Steps";
-import { getPageCopy } from "@/lib/queries";
+import { getPublicCopy } from "@/lib/public-wardrobe";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "How it works — Rabt",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HowItWorks() {
-  const c = await getPageCopy("how-it-works");
+  const c = await getPublicCopy("how-it-works");
   const faqs = c.list("faqs");
 
   return (

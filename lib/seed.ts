@@ -1,5 +1,4 @@
-import "server-only";
-import { q } from "./db";
+import { q } from "./db-runtime.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

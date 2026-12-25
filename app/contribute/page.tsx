@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { getPageCopy, getSettings } from "@/lib/queries";
+import { getPublicCopy, getPublicSettings } from "@/lib/public-wardrobe";
 import { waDigits } from "@/lib/validate";
 import Steps from "@/components/Steps";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Contribute — Rabt",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Contribute() {
-  const [s, c] = await Promise.all([getSettings(), getPageCopy("contribute")]);
+  const [s, c] = await Promise.all([getPublicSettings(), getPublicCopy("contribute")]);
   const wa = waDigits(s.whatsapp ?? "");
   const email = s.email?.trim();
 

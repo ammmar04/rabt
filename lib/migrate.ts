@@ -1,5 +1,4 @@
-import "server-only";
-import { q } from "./db";
+import { q } from "./db-runtime.ts";
 
 async function columnType(table: string, column: string): Promise<string | null> {
   const rows = await q<{ data_type: string }>(

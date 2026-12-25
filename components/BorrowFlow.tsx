@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { submitBorrowRequest } from "@/app/actions";
 import { rememberRef } from "@/lib/refs";
 import {
-  AMOUNTS, collectionDays, fillTokens, fullDate, itemTitle, niceDate, type Item, type Settings,
+  AMOUNTS, collectionDays, fillTokens, fullDate, itemStatus, itemTitle, niceDate, type Item, type Settings,
 } from "@/lib/types";
 import { contactFor, formatPhone, text, type FieldErrors } from "@/lib/validate";
 
@@ -182,6 +182,21 @@ export default function BorrowFlow({
           <Link className="btn btn--primary" href="/dashboard">See my requests</Link>
           <Link className="btn btn--ghost" href="/catalogue">Back to the catalogue</Link>
         </div>
+      </div>
+    );
+  }
+
+  // Invalidation re-renders this route with the newly held item. Keep
+  // BorrowFlow mounted so the successful borrower keeps their confirmation.
+  if (!busy && !itemStatus(item.status).borrowable) {
+    return (
+      <div className="blank">
+        <p>{item.status === "on_hold"
+          ? "Someone has already requested this piece, so it is being held for them."
+          : "That item isn’t available to borrow right now."}</p>
+        <Link className="btn btn--ghost" style={{ marginTop: "1.2rem" }} href="/catalogue">
+          Back to the catalogue
+        </Link>
       </div>
     );
   }

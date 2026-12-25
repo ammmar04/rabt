@@ -27,6 +27,24 @@ const nextConfig: NextConfig = {
     },
   },
 
+  // Social unfurlers only need the landing page metadata. Even the very
+  // first preview after an edit can be served without a database read.
+  async rewrites() {
+    return {
+      beforeFiles: [{
+        source: "/",
+        has: [{
+          type: "header",
+          key: "user-agent",
+          value: "(?:facebookexternalhit|Facebot|WhatsApp/|Twitterbot|LinkedInBot|Slackbot|Discordbot|TelegramBot).*",
+        }],
+        destination: "/link-preview.html",
+      }],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

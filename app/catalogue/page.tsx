@@ -1,8 +1,9 @@
+import InventorySync from "@/components/InventorySync";
 import type { Metadata } from "next";
-import { getCategories, getItems, getPageCopy } from "@/lib/queries";
+import { getPublicCategories, getPublicItems, getPublicCopy } from "@/lib/public-wardrobe";
 import CatalogueBrowser from "@/components/CatalogueBrowser";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Catalogue — Rabt",
@@ -15,14 +16,16 @@ export default async function CataloguePage({
 }: {
   searchParams: Promise<{ category?: string }>;
 }) {
+  const renderedAt = Date.now();
   const { category } = await searchParams;
   const [items, categories, c] = await Promise.all([
-    getItems(), getCategories(), getPageCopy("catalogue"),
+    getPublicItems(), getPublicCategories(), getPublicCopy("catalogue"),
   ]);
   const valid = categories.some((x) => x.slug === category) ? category : undefined;
 
   return (
     <>
+      <InventorySync renderedAt={renderedAt} />
       <section className="wrap page-head page-head--tight">
         {c.t("eyebrow") && <span className="label label--olive">{c.t("eyebrow")}</span>}
         <h1 style={{ marginTop: "1rem" }}>{c.t("heading")}</h1>
@@ -30,6 +33,7 @@ export default async function CataloguePage({
       </section>
       <section className="wrap section--tight">
         <CatalogueBrowser
+          key={valid}
           items={items}
           categories={categories}
           initialCategory={valid}

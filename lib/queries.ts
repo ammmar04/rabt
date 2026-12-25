@@ -1,43 +1,16 @@
 import "server-only";
-import { q, exec } from "./db";
+import { q } from "./db";
 import type {
   Category, Item, ItemStatus, Lending, Request, RequestStatus, Settings,
 } from "./types";
 import { SITE_TZ } from "./types";
-import { fieldsOf, findPage, resolvePage, defaultValue, storedKey, type PageCopy } from "./content";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-let schemaReady: Promise<void> | null = null;
-
-/** Create tables, bring older databases up to date, and seed an empty one. */
-export function ensureSchema(): Promise<void> {
-  if (!schemaReady) {
-    schemaReady = (async () => {
-      const sql = readFileSync(join(process.cwd(), "db", "schema.sql"), "utf8");
-      await exec(sql);
-      const { migrate } = await import("./migrate");
-      await migrate();
-      const { seedIfEmpty } = await import("./seed");
-      await seedIfEmpty();
-    })().catch((e) => {
-      schemaReady = null;
-      throw e;
-    });
-  }
-  return schemaReady;
-}
-
-async function ready() {
-  await ensureSchema();
-}
+import { fieldsOf, findPage, defaultValue, storedKey } from "./content";
 
 /** A timestamp column as an ISO string in UTC, whatever the session timezone. */
 const iso = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 /* ----------------------------------------------------------- categories */
 export async function getCategories(): Promise<Category[]> {
-  await ready();
   return q<Category>("SELECT * FROM categories ORDER BY sort, name");
 }
 
@@ -47,7 +20,6 @@ const ITEM_COLS = `id, name, category, type, colour, colour_hex, size, fit, cond
   measurements, care, image_url, detail_url, archived`;
 
 export async function getItems(opts: { category?: string } = {}): Promise<Item[]> {
-  await ready();
   if (opts.category) {
     return q<Item>(
       `SELECT ${ITEM_COLS} FROM items WHERE archived = FALSE AND category = $1
@@ -61,7 +33,6 @@ export async function getItems(opts: { category?: string } = {}): Promise<Item[]
 }
 
 export async function getItem(id: string): Promise<Item | null> {
-  await ready();
   const rows = await q<Item>(`SELECT ${ITEM_COLS} FROM items WHERE id = $1`, [id]);
   return rows[0] ?? null;
 }
@@ -71,7 +42,6 @@ export async function getItem(id: string): Promise<Item | null> {
  * beside "R-101". Removed items count: their history still points at the ID.
  */
 export async function findItemById(id: string): Promise<{ id: string; name: string; archived: boolean } | null> {
-  await ready();
   const rows = await q<{ id: string; name: string; archived: boolean }>(
     `SELECT id, name, archived FROM items WHERE lower(id) = lower($1) LIMIT 1`,
     [id]
@@ -82,7 +52,6 @@ export async function findItemById(id: string): Promise<{ id: string; name: stri
 export type ItemInput = Omit<Item, "archived" | "hold_ref">;
 
 export async function createItem(data: ItemInput): Promise<void> {
-  await ready();
   await q(
     `INSERT INTO items (id, name, category, type, colour, colour_hex, size, fit,
        condition, status, available_from, description, measurements, care,
@@ -99,7 +68,6 @@ export async function createItem(data: ItemInput): Promise<void> {
 }
 
 export async function updateItem(id: string, data: ItemInput): Promise<void> {
-  await ready();
   await q(
     `UPDATE items SET name=$2, category=$3, type=$4, colour=$5, colour_hex=$6,
        size=$7, fit=$8, condition=$9,
@@ -122,7 +90,6 @@ export async function updateItem(id: string, data: ItemInput): Promise<void> {
  * history; a request's hold on the item only survives if it stays on hold.
  */
 export async function setItemStatus(id: string, status: ItemStatus, availableFrom = ""): Promise<void> {
-  await ready();
   await q(
     `UPDATE items SET
        hold_ref = CASE WHEN $2 = 'on_hold' AND status = 'on_hold' THEN hold_ref ELSE NULL END,
@@ -136,7 +103,6 @@ export async function setItemStatus(id: string, status: ItemStatus, availableFro
 
 /** Soft delete — keeps request and lending history intact. */
 export async function archiveItem(id: string): Promise<void> {
-  await ready();
   await q(`UPDATE items SET archived = TRUE, updated_at = now() WHERE id = $1`, [id]);
 }
 
@@ -146,7 +112,6 @@ export async function archiveItem(id: string): Promise<void> {
  * longer available. Returns false if it could not be held.
  */
 export async function holdItem(itemId: string, ref: string): Promise<boolean> {
-  await ready();
   const rows = await q<{ id: string }>(
     `UPDATE items SET status = 'on_hold', hold_ref = $2, available_from = NULL, updated_at = now()
       WHERE id = $1 AND archived = FALSE AND status = 'available'
@@ -163,7 +128,6 @@ export async function holdItem(itemId: string, ref: string): Promise<boolean> {
  * same request — if someone has since sent it for repair, it stays there.
  */
 export async function releaseHold(itemId: string, ref: string): Promise<void> {
-  await ready();
   await q(
     `UPDATE items SET status = 'available', hold_ref = NULL, available_from = NULL, updated_at = now()
       WHERE id = $1 AND status = 'on_hold' AND hold_ref = $2`,
@@ -186,20 +150,17 @@ const REQUEST_SELECT = `SELECT r.ref, r.item_id, r.item_name, r.size, r.requeste
 
 /** Requests not yet handed over, oldest first — the team's queue. */
 export async function getWaitingRequests(): Promise<Request[]> {
-  await ready();
   return q<Request>(
     `${REQUEST_SELECT} WHERE r.status IN ('pending','confirmed') ORDER BY r.created_at ASC`
   );
 }
 
 export async function getRequest(ref: string): Promise<Request | null> {
-  await ready();
   const rows = await q<Request>(`${REQUEST_SELECT} WHERE r.ref = $1`, [ref]);
   return rows[0] ?? null;
 }
 
 export async function getRequestsByRefs(refs: string[]): Promise<Request[]> {
-  await ready();
   if (!refs.length) return [];
   const list = refs.slice(0, 50);
   const holes = list.map((_, i) => `$${i + 1}`).join(",");
@@ -211,7 +172,6 @@ export type RequestInput = Pick<Request,
   "contact_method" | "contact_value" | "person_name" | "contribution">;
 
 export async function createRequest(r: RequestInput): Promise<void> {
-  await ready();
   await q(
     `INSERT INTO requests (ref, item_id, item_name, size, requested_date,
         requested_time, contact_method, contact_value, person_name, contribution, status)
@@ -225,7 +185,6 @@ export async function createRequest(r: RequestInput): Promise<void> {
 
 /** Rabt has been in touch and the borrowing is on. */
 export async function confirmRequest(ref: string): Promise<boolean> {
-  await ready();
   const rows = await q<{ ref: string }>(
     `UPDATE requests SET status = 'confirmed', confirmed_at = now(), updated_at = now()
       WHERE ref = $1 AND status = 'pending' RETURNING ref`,
@@ -245,7 +204,6 @@ export async function closeRequest(
   reason: string,
   note: string
 ): Promise<boolean> {
-  await ready();
   const rows = await q<{ item_id: string | null }>(
     `UPDATE requests SET status = $2, close_reason = $3, close_note = $4,
          closed_at = now(), updated_at = now()
@@ -263,7 +221,6 @@ export async function closeRequest(
  * detail are cleared from the request and its lending.
  */
 export async function removePersonalDetails(ref: string): Promise<void> {
-  await ready();
   await q(
     `UPDATE requests SET person_name = '', contact_value = '', updated_at = now() WHERE ref = $1`,
     [ref]
@@ -283,7 +240,6 @@ const LENDING_SELECT = `SELECT l.id, l.request_ref, l.item_id, l.item_name, l.it
  * the garment is marked borrowed until its expected return.
  */
 export async function handOver(ref: string, dueDate: string, dueTime: string): Promise<boolean> {
-  await ready();
   const rows = await q<{ item_id: string | null; item_name: string; size: string; person_name: string }>(
     `UPDATE requests SET status = 'collected', confirmed_at = COALESCE(confirmed_at, now()),
          updated_at = now()
@@ -311,14 +267,12 @@ export async function handOver(ref: string, dueDate: string, dueTime: string): P
 }
 
 export async function getLending(id: number): Promise<Lending | null> {
-  await ready();
   const rows = await q<Lending>(`${LENDING_SELECT} WHERE l.id = $1`, [id]);
   return rows[0] ?? null;
 }
 
 /** Everything out now, plus what came back in the last 30 days. */
 export async function getLendingsForReturns(): Promise<Lending[]> {
-  await ready();
   return q<Lending>(
     `${LENDING_SELECT}
       WHERE l.returned_at IS NULL OR l.returned_at > now() - interval '30 days'
@@ -327,13 +281,11 @@ export async function getLendingsForReturns(): Promise<Lending[]> {
 }
 
 export async function getOpenLendings(): Promise<Lending[]> {
-  await ready();
   return q<Lending>(`${LENDING_SELECT} WHERE l.returned_at IS NULL ORDER BY l.due_date ASC NULLS FIRST`);
 }
 
 /** Changes the agreed return on a garment that is still out. */
 export async function setLendingDue(id: number, dueDate: string, dueTime: string): Promise<boolean> {
-  await ready();
   const rows = await q<{ item_id: string }>(
     `UPDATE lendings SET due_date = $2::date, due_time = $3, updated_at = now()
       WHERE id = $1 AND returned_at IS NULL RETURNING item_id`,
@@ -353,7 +305,6 @@ export async function setLendingDue(id: number, dueDate: string, dueTime: string
  * changed its physical status by hand.
  */
 export async function returnLending(id: number, next: ItemStatus): Promise<boolean> {
-  await ready();
   const rows = await q<{ request_ref: string | null; item_id: string }>(
     `UPDATE lendings SET returned_at = now(), updated_at = now()
       WHERE id = $1 AND returned_at IS NULL RETURNING request_ref, item_id`,
@@ -380,7 +331,6 @@ export async function returnLending(id: number, next: ItemStatus): Promise<boole
 
 /** Every request ever made, newest first, optionally narrowed. */
 export async function getRequestHistory(f: { status?: string; month?: string; limit?: number } = {}): Promise<Request[]> {
-  await ready();
   const where: string[] = [];
   const params: unknown[] = [];
   if (f.status) { params.push(f.status); where.push(`r.status = $${params.length}`); }
@@ -397,7 +347,6 @@ export async function getRequestHistory(f: { status?: string; month?: string; li
 }
 
 export async function getLendingHistory(): Promise<Lending[]> {
-  await ready();
   return q<Lending>(`${LENDING_SELECT} ORDER BY l.lent_at DESC`);
 }
 
@@ -408,7 +357,6 @@ export type ItemLendCount = {
 
 /** How many times each garment has been lent — including never. */
 export async function getItemLendCounts(): Promise<ItemLendCount[]> {
-  await ready();
   return q<ItemLendCount>(
     `SELECT i.id, i.name, i.size, i.status, i.archived,
             count(l.id)::int AS lends, ${iso("max(l.lent_at)")} AS last_lent
@@ -427,7 +375,6 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 export async function getSettings(): Promise<Settings> {
-  await ready();
   const rows = await q<Settings>(
     `SELECT whatsapp, email, instagram, pay_title, pay_line1, pay_line2, pay_line3,
             slots, closed_days FROM settings WHERE id = 1`
@@ -436,7 +383,6 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export async function saveSettings(s: Settings): Promise<void> {
-  await ready();
   await q(
     `INSERT INTO settings (id, whatsapp, email, instagram, pay_title, pay_line1,
         pay_line2, pay_line3, slots, closed_days)
@@ -452,7 +398,6 @@ export async function saveSettings(s: Settings): Promise<void> {
 
 /** The stored (edited) wording for one page, keyed "<page>.<field>". */
 export async function getStoredContent(page: string): Promise<Record<string, string>> {
-  await ready();
   const rows = await q<{ key: string; value: string }>(
     `SELECT key, value FROM content WHERE key LIKE $1`,
     [`${page}.%`]
@@ -460,17 +405,11 @@ export async function getStoredContent(page: string): Promise<Record<string, str
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
 
-/** A page's copy: the team's edits over the original wording. */
-export async function getPageCopy(page: string): Promise<PageCopy> {
-  return resolvePage(page, await getStoredContent(page));
-}
-
 /**
  * Saves one page. A field set back to its original wording is deleted rather
  * than stored, so it goes on following the original.
  */
 export async function savePageContent(page: string, values: Record<string, string>): Promise<void> {
-  await ready();
   const def = findPage(page);
   if (!def) throw new Error(`Unknown content page "${page}"`);
   for (const f of fieldsOf(def)) {
@@ -490,7 +429,6 @@ export async function savePageContent(page: string, values: Record<string, strin
 
 /* ----------------------------------------------------------------- misc */
 export async function counts() {
-  await ready();
   const rows = await q<{ total: number; available: number; out: number; waiting: number; lent: number }>(
     `SELECT
        (SELECT count(*)::int FROM items WHERE archived = FALSE) AS total,

@@ -32,7 +32,7 @@ export default function ItemCard({
         <span className="item__status">
           <StatusBadge status={item.status} />
         </span>
-        <Link href={`/item/${item.id}`} aria-label={`View ${title}`}>
+        <Link prefetch={false} href={`/item/${item.id}`} aria-label={`View ${title}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageSrc(item.image_url) || "/img/items/placeholder.svg"}
@@ -44,13 +44,13 @@ export default function ItemCard({
           />
         </Link>
         <div className="item__cta">
-          <Link className="btn btn--sm btn--block" href={`/item/${item.id}`}>
+          <Link className="btn btn--sm btn--block" prefetch={false} href={`/item/${item.id}`}>
             {out ? "View item" : "View / Borrow"}
           </Link>
         </div>
       </div>
       <div className="item__body">
-        <Link href={`/item/${item.id}`}>
+        <Link prefetch={false} href={`/item/${item.id}`}>
           <h3 className="item__name">{item.name}</h3>
         </Link>
         <div className="item__meta">

@@ -17,7 +17,8 @@ export default function ItemDetail({
   borrowNote: string;
 }) {
   const gallery = [item.image_url, item.detail_url].map(imageSrc).filter(Boolean);
-  const [shown, setShown] = useState(gallery[0] || "");
+  const [selected, setSelected] = useState(0);
+  const shown = gallery[selected] || gallery[0] || "";
   const [helpOpen, setHelpOpen] = useState(false);
 
   const status = itemStatus(item.status);
@@ -33,13 +34,13 @@ export default function ItemDetail({
         </div>
         {gallery.length > 1 && (
           <div className="pdp__thumbs">
-            {gallery.map((src) => (
+            {gallery.map((src, index) => (
               <button
                 key={src}
                 className="pdp__thumb"
                 aria-current={src === shown}
                 aria-label="View image"
-                onClick={() => setShown(src)}
+                onClick={() => setSelected(index)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={src} alt="" width={200} height={250} loading="lazy" />

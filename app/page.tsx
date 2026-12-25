@@ -1,9 +1,10 @@
+import InventorySync from "@/components/InventorySync";
 import Link from "next/link";
-import { getCategories, getItems, getPageCopy } from "@/lib/queries";
+import { getPublicCategories, getPublicItems, getPublicCopy } from "@/lib/public-wardrobe";
 import ItemCard from "@/components/ItemCard";
 import Steps from "@/components/Steps";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const CHECK = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -12,8 +13,9 @@ const CHECK = (
 );
 
 export default async function Home() {
+  const renderedAt = Date.now();
   const [categories, items, c, how] = await Promise.all([
-    getCategories(), getItems(), getPageCopy("home"), getPageCopy("how-it-works"),
+    getPublicCategories(), getPublicItems(), getPublicCopy("home"), getPublicCopy("how-it-works"),
   ]);
   const available = items.filter((i) => i.status === "available");
   const featured = available.slice(0, 8);
@@ -21,6 +23,7 @@ export default async function Home() {
 
   return (
     <>
+      <InventorySync renderedAt={renderedAt} />
       <section className="hero">
         <div className="hero__media">
           {/* eslint-disable-next-line @next/next/no-img-element */}

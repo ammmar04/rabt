@@ -2,6 +2,7 @@ import Link from "next/link";
 import { counts, getWaitingRequests } from "@/lib/queries";
 import { dbKind } from "@/lib/db";
 import { imageStorageConfigured } from "@/lib/storage";
+import { requestMessage } from "@/lib/whatsapp";
 import {
   ago, daysUntil, formatDateTime, fullDate, itemStatus, itemTitle, requestLabel,
   type Request,
@@ -68,7 +69,7 @@ function RequestCard({ r }: { r: Request }) {
         <div className="rq__name">{r.person_name || <span className="muted">No name given</span>}</div>
         <ContactLinks
           method={r.contact_method} value={r.contact_value} name={r.person_name}
-          reference={r.ref} item={title}
+          reference={r.ref} item={title} whatsAppMessage={requestMessage(r)}
         />
       </div>
 

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getLendingsForReturns } from "@/lib/queries";
 import {
-  DUE_SOON_DAYS, dueLabel, formatDay, groupReturns, itemTitle, needsAttention,
+  DUE_SOON_DAYS, daysUntil, dueLabel, formatDay, groupReturns, itemTitle, needsAttention,
   niceDate, siteDateOf, type Lending, type ReturnBucket,
 } from "@/lib/types";
 import { formatPhone } from "@/lib/validate";
+import { returnWhatsAppLink } from "@/lib/whatsapp";
 import ReturnDueForm from "@/components/admin/ReturnDueForm";
 import MarkReturnedButton from "@/components/admin/MarkReturnedButton";
 
@@ -28,10 +29,20 @@ const DUE_BADGE: Record<ReturnBucket, string> = {
   returned: "badge badge--available",
 };
 
+function returnStatus(date: string | null, bucket: ReturnBucket) {
+  if (bucket === "today") return "Return Due Today";
+  if (bucket === "overdue") {
+    const days = Math.abs(daysUntil(date) ?? 0);
+    return `Overdue · ${days} day${days === 1 ? "" : "s"}`;
+  }
+  return dueLabel(date);
+}
+
 function Row({ l, bucket }: { l: Lending; bucket: ReturnBucket }) {
   const done = bucket === "returned";
   const title = itemTitle({ name: l.item_name, size: l.item_size });
   const contact = l.contact_method === "WhatsApp" ? formatPhone(l.contact_value ?? "") : l.contact_value;
+  const reminder = returnWhatsAppLink(l, bucket);
   return (
     <tr>
       <td className="td--title">
@@ -53,9 +64,21 @@ function Row({ l, bucket }: { l: Lending; bucket: ReturnBucket }) {
       <td>
         {done
           ? <span className={DUE_BADGE.returned}>Returned {formatDay(l.returned_at)}</span>
-          : <span className={DUE_BADGE[bucket]}>{dueLabel(l.due_date)}</span>}
+          : <span className={DUE_BADGE[bucket]}>{returnStatus(l.due_date, bucket)}</span>}
       </td>
-      <td>{done ? null : <MarkReturnedButton lendingId={l.id} />}</td>
+      <td>
+        {!done && (
+          <div className="returned">
+            {reminder ? (
+              <a className="btn btn--sm btn--primary" href={reminder} target="_blank" rel="noopener"
+                aria-label={`WhatsApp return reminder for ${l.borrower_name || "borrower"} — ${title} (${l.item_id})`}>
+                WhatsApp
+              </a>
+            ) : <span className="tbl__sub">No valid WhatsApp number</span>}
+            <MarkReturnedButton lendingId={l.id} />
+          </div>
+        )}
+      </td>
     </tr>
   );
 }

@@ -151,6 +151,7 @@ export type Request = {
   closed_at: string | null;
   /** Joined from the item so uploaded photos render, not a guessed path. */
   item_image?: string | null;
+  item_colour?: string | null;
   item_status?: ItemStatus | null;
   item_hold_ref?: string | null;
   /** Joined from the lending record, once handed over. */
@@ -172,6 +173,7 @@ export type Lending = {
   item_id: string;
   item_name: string;
   item_size: string;
+  item_colour?: string | null;
   borrower_name: string;
   /** ISO timestamp of the handover. */
   lent_at: string;

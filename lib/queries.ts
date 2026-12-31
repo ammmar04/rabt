@@ -141,7 +141,7 @@ const REQUEST_SELECT = `SELECT r.ref, r.item_id, r.item_name, r.size, r.requeste
     r.status, r.close_reason, r.close_note,
     ${iso("r.created_at")} AS created_at, ${iso("r.confirmed_at")} AS confirmed_at,
     ${iso("r.closed_at")} AS closed_at,
-    i.image_url AS item_image, i.status AS item_status, i.hold_ref AS item_hold_ref,
+    i.image_url AS item_image, i.colour AS item_colour, i.status AS item_status, i.hold_ref AS item_hold_ref,
     l.id AS lending_id, ${iso("l.lent_at")} AS lent_at,
     to_char(l.due_date,'YYYY-MM-DD') AS due_date, l.due_time, ${iso("l.returned_at")} AS returned_at
   FROM requests r
@@ -232,8 +232,9 @@ export async function removePersonalDetails(ref: string): Promise<void> {
 const LENDING_SELECT = `SELECT l.id, l.request_ref, l.item_id, l.item_name, l.item_size,
     l.borrower_name, ${iso("l.lent_at")} AS lent_at, to_char(l.due_date,'YYYY-MM-DD') AS due_date,
     l.due_time, ${iso("l.returned_at")} AS returned_at,
-    r.contact_method, r.contact_value
-  FROM lendings l LEFT JOIN requests r ON r.ref = l.request_ref`;
+    r.contact_method, r.contact_value, i.colour AS item_colour
+  FROM lendings l LEFT JOIN requests r ON r.ref = l.request_ref
+  LEFT JOIN items i ON i.id = l.item_id`;
 
 /**
  * The handover: the request becomes a borrowing, a lending record opens, and

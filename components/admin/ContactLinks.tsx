@@ -9,9 +9,10 @@ import { formatPhone, waDigits } from "@/lib/validate";
  * copied.
  */
 export default function ContactLinks({
-  method, value, name, reference, item,
+  method, value, name, reference, item, whatsAppMessage,
 }: {
   method: string; value: string; name: string; reference: string; item: string;
+  whatsAppMessage: string;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -42,7 +43,7 @@ export default function ContactLinks({
       </div>
       <div className="contact__a">
         {wa && (
-          <a className="btn btn--sm btn--primary" href={`https://wa.me/${wa}?text=${encodeURIComponent(greeting)}`}
+          <a className="btn btn--sm btn--primary" href={`https://wa.me/${wa}?text=${encodeURIComponent(whatsAppMessage)}`}
             target="_blank" rel="noopener">
             WhatsApp
           </a>
